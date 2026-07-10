@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IndiesFirst</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-area">
+      <h1>IndiesFirst</h1>
+      <p>Putting Indie Authors in front of Readers</p>
+    </div>
+</header>
+
+<section id="auth-box">
+    <h2>Join the Book Club</h2>
+    <label for="discussion-email-input">Email</label>
+    <input id="discussion-email-input" type="email" placeholder="Enter email" />
+    <button id="discussion-send-code-btn" type="button">Send code</button>
+
+
+
+    <button id="back-to-search-btn" type="button">Back to Search</button>
+
+     <div id="discussion-write-area" class="hidden">
+  <section id="start-a-club-section">
+    <!-- your create discussion form -->
+  </section>
+
+  <section id="comment-area">
+    <!-- your comment form -->
+  </section>
+</div>
+
+    <div id="discussion-code-step" class="hidden">
+      <label for="discussion-otp-input">Verification code</label>
+      <input id="discussion-otp-input" type="text" placeholder="Enter verification code" />
+      <button id="discussion-verify-code-btn" type="button">Verify code</button>
+    </div>
+
+    <div id="discussion-auth-status"></div>
+  </section>
+
+<section class="discussion-panel">
+        
+        <form id="new-discussion-form">
+          <h2>Start a Club</h2>
+          <label for="discussion-scope-type">Type</label>
+          <select id="discussion-scope-type">
+            <option value="book">Book</option>
+            <option value="author">Author</option>
+            <option value="reading">Reading</option>
+          </select>
+
+          <label for="discussion-scope-id">Book/Author ID or name</label>
+          <input id="discussion-scope-id" type="text" placeholder="Book or author reference" />
+
+          <label for="discussion-title">Title</label>
+          <input id="discussion-title" type="text" placeholder="Discussion title" />
+
+          <label for="discussion-body">Message</label>
+          <textarea id="discussion-body" rows="4" placeholder="Start the conversation"></textarea>
+
+          <button type="submit">Start A Club</button>
+        </form>
+
+        
+      <h3>Clubs</h3>
+        
+		 
+        <label for="discussion-search">Find A Club</label>
+        <input id="discussion-search" type="text" placeholder="Search Keywords" />
+
+        <label for="discussion-sort">Sort Clubs</label>
+        <select id="discussion-sort">
+          <option value="newest">Newest</option>
+          <option value="active">Most active</option>
+         </select>
+       
+         <section id="selected-discussion" class="selected-discussion hidden"></section>
+		     <section id="comments-list"></section>
+        <section id="discussions-list"></section>
+	  
+	  </section>
+    </div>
+
+</section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="script-books.js"></script>
+  <script src="script-discussions.js"></script>
+</body>
+</html>

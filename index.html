@@ -8,41 +8,44 @@
 </head>
 <body>
   <header class="topbar">
-    <div>
+    <div class="brand-area">
       <h1>IndiesFirst</h1>
       <p>Putting Indie Authors in front of Readers</p>
     </div>
-    <button id="authors-button" type="button">Authors</button>
+
+    <div class="header-actions">
+      <button id="authors-button" type="button">Authors</button>
+      <button id="book-club-button" type="button">Book Club</button>
+    </div>
   </header>
 
-  <section class="panel main-layout">
-  <div class="search-column">
-    <h2>Search Books</h2>
-    <input id="search-input" type="text" placeholder="Search by title, author, genre..." />
-    <button id="search-button" type="button">Search Books</button>
-    <div id="results"></div>
-  </div>
+  <main class="panel main-layout">
+    <aside class="sidebar-column">
+      <h2>Add a Book</h2>
+      <label for="author-search-input">ISBN, Title, or Author</label>
+      <input id="author-search-input" type="text" placeholder="ISBN, title, or author" />
 
-  <aside class="sidebar-column">
-    <h2>Add a Book</h2>
-    <label for="author-search-input">ISBN, Title, or Author</label>
-    <input id="author-search-input" type="text" placeholder="ISBN, title, or author">
-<h3>And<h3>
-    <label for="book-url">Book URL</label>
-    <input id="book-url" type="url" placeholder="Paste book URL">
-	
+      <h3>And</h3>
 
-<img id="cover-preview" alt="Cover preview" style="display:none; max-width:180px;" />
+      <label for="book-url">Book URL</label>
+      <input id="book-url" type="url" placeholder="Paste book URL" />
 
-    <button id="find-button" type="button">Find Book</button>
-    <section id="authors-results"></section>
-  </aside>
-</section>
+      <img id="cover-preview" alt="Cover preview" style="display:none; max-width:180px;" />
 
-    </div>
-  </div>
+      <button id="find-button" type="button">Find Book</button>
+      <section id="authors-results"></section>
+    </aside>
+
+    <section class="search-column">
+      <h2>Search Books</h2>
+      <input id="search-input" type="text" placeholder="Search by title, author, genre..." />
+      <button id="search-button" type="button">Search Books</button>
+      <div id="results"></div>
+    </section>
+  </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js"></script>
+  <script src="script-books.js"></script>
+  <script src="script-discussions.js"></script>
 </body>
 </html>

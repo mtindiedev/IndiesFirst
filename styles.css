@@ -50,13 +50,23 @@ button:hover {
 }
 
 .topbar {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 16px;
-  padding: 20px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+}
+
+.brand-area {
+  justify-self: start;
+}
+
+.header-actions {
+  justify-self: center;
+  display: flex;
+  gap: 12px;
+}
+
+.header-actions button {
+  white-space: nowrap;
 }
 
 .topbar h1 {
@@ -479,4 +489,144 @@ button:hover {
   .sidebar-column {
     min-width: 86vw;
   }
+}
+
+.post-meta {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  margin-bottom: 6px;
+}
+
+.selected-discussion {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.selected-discussion-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: flex-start;
+}
+
+#back-to-posts-btn {
+  align-self: flex-start;
+}
+
+.comment-card {
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: #151515;
+}
+
+.comment-root {
+  margin-left: 0;
+}
+
+.comment-reply {
+  margin-left: 28px;
+  border-left: 2px solid #444;
+  padding-left: 12px;
+}
+
+.hidden {
+  display: none;
+}
+
+.post-meta {  
+  font-size: 0.85rem;
+  opacity: 0.8;
+  margin-bottom: 6px;
+  color: #f0f0f0;x;
+}
+
+#selected-discussion {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.selected-discussion {
+  margin-top: 20px;
+}
+
+.selected-thread {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f5f5f5;
+}
+
+.reply-context {
+   margin: 12px 0;
+  opacity: 0.85;
+  font-size: 0.95rem;
+  color: #f0f0f0;
+}
+
+.comment-card {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2f2f2;
+}
+
+.comment-root {
+  margin-left: 0;
+}
+
+.comment-reply {
+  margin-left: 28px;
+  border-left: 2px solid #444;
+  padding-left: 12px;
+}
+
+.hidden {
+  display: none;
+}
+.thread-actions {
+  margin: 12px 0 16px;
+}
+
+.thread-actions button {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.main-page,
+#main-page,
+#discussion-section {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.discussion-panel {
+  padding-left: 32px;
+  padding-right: 24px;
+}
+
+#discussions-list,
+#selected-discussion {
+  margin-left: 12px;
+}
+
+#auth-box {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px;
+  text-align: center;
 }
