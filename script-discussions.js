@@ -31,21 +31,7 @@ let currentDiscussionId = null;
 
 document.addEventListener('DOMContentLoaded', initDiscussions);
 
-function goBackToMainPage() {
-  const authBox = document.getElementById('auth-box');
-  const discussionPanel = document.querySelector('.discussion-panel');
-  const bookSearch = document.getElementById('book-search');
-  const searchSection = document.getElementById('search-section');
-  const mainPage = document.getElementById('main-page');
-
-  if (authBox) authBox.classList.add('hidden');
-  if (discussionPanel) discussionPanel.classList.add('hidden');
-
-  if (bookSearch) bookSearch.classList.remove('hidden');
-  if (searchSection) searchSection.classList.remove('hidden');
-  if (mainPage) mainPage.classList.remove('hidden');
-}
-
+f
 async function updateDiscussionWriteAreaVisibility(user) {
   if (!discussionWriteArea) return;
   
