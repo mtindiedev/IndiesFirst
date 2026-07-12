@@ -29,9 +29,17 @@ const profileNameCache = new Map();
 let discussionCurrentUser = null;
 let currentDiscussionId = null;
 
+
 document.addEventListener('DOMContentLoaded', initDiscussions);
 
-f
+function requireSupabase() {
+  if (!window.sbClient) {
+    alert('Supabase is not initialized yet.');
+    return false;
+  }
+  return true;
+}
+
 async function updateDiscussionWriteAreaVisibility(user) {
   if (!discussionWriteArea) return;
   
@@ -48,7 +56,7 @@ async function initDiscussions() {
 }
 
 function wireDiscussionAuthState() {
-  sbClient.auth.onAuthStateChange((event, session) => {
+  window.sbClient.auth.onAuthStateChange((event, session) => {
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
       discussionCurrentUser = session?.user || null;
 updateDiscussionWriteAreaVisibility(discussionCurrentUser);
@@ -63,7 +71,7 @@ updateDiscussionWriteAreaVisibility(null);
 }
 
 async function refreshDiscussionUser() {
-  const { data: { user }, error } = await sbClient.auth.getUser();
+  const { data: { user }, error } = await window.sbClient.auth.getUser();
 
   if (error || !user) {
     discussionCurrentUser = null;
@@ -81,7 +89,7 @@ function setDiscussionAuthStatus(message) {
 }
 
 async function getDiscussionUser() {
-  const { data: { user }, error } = await sbClient.auth.getUser();
+  const { data: { user }, error } = await window.sbClient.auth.getUser();
   if (error || !user) return null;
   discussionCurrentUser = user;
   updateDiscussionWriteAreaVisibility(user);
@@ -95,7 +103,7 @@ async function sendDiscussionLoginCode() {
     return;
   }
 
-  const { error } = await sbClient.auth.signInWithOtp({
+  const { error } = await window.sbClient.auth.signInWithOtp({
     email,
     options: { shouldCreateUser: true }
   });
@@ -118,7 +126,7 @@ async function verifyDiscussionLoginCode() {
     return;
   }
 
-  const { data, error } = await sbClient.auth.verifyOtp({
+  const { data, error } = await window.sbClient.auth.verifyOtp({
     email,
     token,
     type: 'email'
@@ -133,7 +141,7 @@ async function verifyDiscussionLoginCode() {
   await ensureDiscussionProfile(discussionCurrentUser);
  
   
-  const { error: verifyProfileError } = await sbClient
+  const { error: verifyProfileError } = await window.sbClient
   .from('profiles')
   .update({ email_verified: true })
   .eq('id', discussionCurrentUser.id);
@@ -178,7 +186,7 @@ backToSearchBtn?.addEventListener('click', () => {
 async function ensureDiscussionProfile(user) {
   if (!user) return;
 
-  const { data: existing, error } = await sbClient
+  const { data: existing, error } = await window.sbClient
     .from('profiles')
     .select('id')
     .eq('id', user.id)
@@ -190,7 +198,7 @@ async function ensureDiscussionProfile(user) {
   }
 
   if (!existing) {
-    const { error: insertError } = await sbClient.from('profiles').insert({
+    const { error: insertError } = await window.sbClient.from('profiles').insert({
       id: user.id,
       email: user.email,
       display_name: user.email ? user.email.split('@')[0] : 'reader',
@@ -205,7 +213,7 @@ async function ensureDiscussionProfile(user) {
 async function isDiscussionUserVerified(user) {
   if (!user) return false;
 
-  const { data, error } = await sbClient
+  const { data, error } = await window.sbClient
     .from('profiles')
     .select('email_verified')
     .eq('id', user.id)
@@ -224,7 +232,7 @@ async function loadProfileNames(userIds = []) {
   const missing = ids.filter((id) => !profileNameCache.has(id));
   if (!missing.length) return;
 
-  const { data, error } = await sbClient
+  const { data, error } = await window.sbClient
     .from('profiles')
     .select('id,display_name')
     .in('id', missing);
@@ -249,7 +257,7 @@ function escapeHtml(value) {
 }
 
 async function loadDiscussions(query = '', sort = 'newest') {
-  let request = sbClient
+  let request = window.sbClient
     .from('discussions')
     .select('id,title,body,created_at,updated_at,user_id,scope_type,scope_id')
     .is('deleted_at', null);
@@ -279,7 +287,7 @@ async function loadDiscussions(query = '', sort = 'newest') {
   await loadProfileNames((data || []).map((row) => row.user_id));
 
   const discussionIds = (data || []).map((row) => row.id);
-  const { data: commentRows, error: commentError } = await sbClient
+  const { data: commentRows, error: commentError } = await window.sbClient
     .from('comments')
     .select('discussion_id')
     .in('discussion_id', discussionIds)
@@ -359,7 +367,7 @@ if (!(await isDiscussionUserVerified(user))){
     return;
   }
 
-  const { data: allowed, error: limitError } = await sbClient.rpc('can_post_content', {
+  const { data: allowed, error: limitError } = await window.sbClient.rpc('can_post_content', {
     p_user_id: user.id
   });
 
@@ -374,7 +382,7 @@ if (!(await isDiscussionUserVerified(user))){
     return;
   }
 
-  const { error } = await sbClient
+  const { error } = await window.sbClient
     .from('discussions')
     .insert({
       user_id: user.id,
@@ -392,7 +400,7 @@ if (!(await isDiscussionUserVerified(user))){
     return;
   }
 
-  const { error: activityError } = await sbClient.from('post_activity').insert({
+  const { error: activityError } = await window.sbClient.from('post_activity').insert({
     user_id: user.id,
     action_type: 'discussion'
   });
@@ -433,7 +441,7 @@ async function createComment(event) {
     return;
   }
 
-  const { error } = await sbClient
+  const { error } = await window.sbClient
     .from('comments')
     .insert({
       discussion_id: currentDiscussionId,
@@ -454,106 +462,107 @@ async function createComment(event) {
 
 
 async function loadDiscussionComments(discussionId) {
-  if (!commentsListEl) return [];
+if (!commentsListEl) return [];
 
-  const { data, error } = await sbClient
-    .from('comments')
-    .select('id,discussion_id,user_id,parent_comment_id,body,created_at')
-    .eq('discussion_id', discussionId)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: true });
+const { data, error } = await window.sbClient
+.from('comments')
+.select('id,discussion_id,user_id,parent_comment_id,body,created_at')
+.eq('discussion_id', discussionId)
+.is('deleted_at', null)
+.order('created_at', { ascending: true });
 
-  if (error) {
-    console.error(error);
-    renderComments([]);
-    return [];
-  }
+if (error) {
+console.error(error);
+renderComments([]);
+return [];
+}
 
-  await loadProfileNames((data || []).map((row) => row.user_id));
-  renderComments(data || []);
-  return data || [];
+await loadProfileNames((data || []).map((row) => row.user_id));
+renderComments(data || []);
+return data || [];
 }
 
 
 function renderComments(items) {
-  if (!commentsListEl) return;
+if (!commentsListEl) return;
 
-  if (!items.length) {
-    commentsListEl.innerHTML = '<p>No comments yet.</p>';
-    return;
-  }
+if (!items.length) {
+commentsListEl.innerHTML = '<p>No comments yet.</p>';
+return;
+}
 
- commentsListEl.innerHTML = items.map((item) => {
-  const name = profileNameCache.get(item.user_id) || 'reader';
-  const indentClass = item.parent_comment_id ? 'comment-reply' : 'comment-root';
+commentsListEl.innerHTML = items.map((item) => {
+const name = profileNameCache.get(item.user_id) || 'reader';
+const indentClass = item.parent_comment_id ? 'comment-reply' : 'comment-root';
 
-  return `
-    <article class="comment-item ${indentClass}">
-      <p>${escapeHtml(item.body)}</p>
-      <p class="comment-meta">Posted by ${escapeHtml(name)}</p>
-    </article>
-  `;
+return `
+<article class="comment-item ${indentClass}">
+<p>${escapeHtml(item.body)}</p>
+<p class="comment-meta">Posted by ${escapeHtml(name)}</p>
+</article>
+`;
 }).join('');
 }
 
 
 function renderSelectedDiscussion(discussion) {
-  if (!selectedDiscussionEl) return;
+if (!selectedDiscussionEl) return;
 
-  selectedDiscussionEl.innerHTML = `
-    <div class="selected-discussion-header">
-      <button type="button" id="back-to-posts-btn">Back to Posts</button>
-      <h3>${escapeHtml(discussion.title || 'Untitled')}</h3>
-      <p>${escapeHtml(discussion.body || '')}</p>
-      <p class="discussion-meta">Posted by ${escapeHtml(profileNameCache.get(discussion.user_id) || 'reader')}</p>
-      <p class="discussion-meta">${escapeHtml(discussion.scope_type || '')}: ${escapeHtml(discussion.scope_id || '')}</p>
-    </div>
+selectedDiscussionEl.innerHTML = `
+<div class="selected-discussion-header">
+<button type="button" id="back-to-posts-btn">Back to Posts</button>
+<h3>${escapeHtml(discussion.title || 'Untitled')}</h3>
+<p>${escapeHtml(discussion.body || '')}</p>
+<p class="discussion-meta">Posted by ${escapeHtml(profileNameCache.get(discussion.user_id) || 'reader')}</p>
+<p class="discussion-meta">${escapeHtml(discussion.scope_type || '')}: ${escapeHtml(discussion.scope_id || '')}</p>
+</div>
 
-    <form id="comment-form">
-      <label for="comment-body">Comment</label>
-      <textarea id="comment-body" rows="3" placeholder="Write a comment"></textarea>
-      <button type="submit">Post Comment</button>
-    </form>
+<form id="comment-form">
+<label for="comment-body">Comment</label>
+<textarea id="comment-body" rows="3" placeholder="Write a comment"></textarea>
+<button type="submit">Post Comment</button>
+</form>
 
-    <section id="comments-list"></section>
-  `;
-
-  
- 
+<section id="comments-list"></section>
+`;
 
 
-  document.getElementById('comment-form')?.addEventListener('submit', createComment);
-  document.getElementById('back-to-posts-btn')?.addEventListener('click', showDiscussionListView);
+
+
+
+document.getElementById('comment-form')?.addEventListener('submit', createComment);
+document.getElementById('back-to-posts-btn')?.addEventListener('click', showDiscussionListView);
 }
 
 function showDiscussionListView() {
-  if (selectedDiscussionEl) selectedDiscussionEl.classList.add('hidden');
-  if (commentsListEl) commentsListEl.classList.add('hidden');
-  if (discussionWriteArea) discussionWriteArea.classList.add('hidden');
-  if (discussionsListEl) discussionsListEl.classList.remove('hidden');
+if (selectedDiscussionEl) selectedDiscussionEl.classList.add('hidden');
+if (commentsListEl) commentsListEl.classList.add('hidden');
+if (discussionWriteArea) discussionWriteArea.classList.add('hidden');
+if (discussionsListEl) discussionsListEl.classList.remove('hidden');
 }
 
 async function handleDiscussionClick(event) {
-  const card = event.target.closest('.discussion-item');
-  if (!card) return;
+const card = event.target.closest('.discussion-item');
+if (!card) return;
 
-  const discussionId = card.getAttribute('data-discussion-id');
-  if (!discussionId) return;
+const discussionId = card.getAttribute('data-discussion-id');
+if (!discussionId) return;
 
-  currentDiscussionId = discussionId;
+currentDiscussionId = discussionId;
 
-  const discussion = window.currentDiscussions?.find(
-    (d) => String(d.id) === String(discussionId)
-  );
+const discussion = window.currentDiscussions?.find(
+(d) => String(d.id) === String(discussionId)
+);
 
-  if (discussion) {
-    renderSelectedDiscussion(discussion);
-  }
-
-  if (discussionsListEl) discussionsListEl.classList.add('hidden');
-  if (selectedDiscussionEl) selectedDiscussionEl.classList.remove('hidden');
-  if (commentsListEl) commentsListEl.classList.remove('hidden');
-  if (discussionWriteArea) discussionWriteArea.classList.remove('hidden');
-
-  await loadDiscussionComments(discussionId);
+if (discussion) {
+renderSelectedDiscussion(discussion);
 }
+
+if (discussionsListEl) discussionsListEl.classList.add('hidden');
+if (selectedDiscussionEl) selectedDiscussionEl.classList.remove('hidden');
+if (commentsListEl) commentsListEl.classList.remove('hidden');
+if (discussionWriteArea) discussionWriteArea.classList.remove('hidden');
+
+await loadDiscussionComments(discussionId);
+}
+
