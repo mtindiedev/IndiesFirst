@@ -81,6 +81,15 @@ window.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   await loadInitialBooks();
 });
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function showMainPage() {
   const authBox = document.getElementById('auth-box');
   const discussionPanel = document.querySelector('.discussion-panel');
@@ -106,7 +115,7 @@ function handleCoverFile(file) {
 }
 
 function requireSupabase() {
-  if (!sbClient) {
+  if (!window.sbClient) {
     alert('Supabase is not initialized yet.');
     return false;
   }
@@ -135,18 +144,64 @@ function getTier(reviews) {
 
 function dedupeBooks(rows) {
   const seen = new Set();
+
   return (rows || []).filter(book => {
     const key = [
       normalizeIsbn(book.isbn),
       normalizeText(book.title),
-      normalizeText(book.author),
-      normalizeText(book.source)
+      normalizeText(book.author)
     ].join('|');
 
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+}
+
+function mergeSearchResults(dbRows = [], externalRows = []) {
+  const merged = [...(dbRows || [])];
+  const dbByKey = new Map();
+
+  for (const book of dbRows || []) {
+    const key = [
+      normalizeIsbn(book.isbn),
+      normalizeText(book.title),
+      normalizeText(book.author)
+    ].join('|');
+
+    dbByKey.set(key, book);
+  }
+
+  for (const externalBook of externalRows || []) {
+    const key = [
+      normalizeIsbn(externalBook.isbn),
+      normalizeText(externalBook.title),
+      normalizeText(externalBook.author)
+    ].join('|');
+
+    const savedBook = dbByKey.get(key);
+
+    if (savedBook) {
+      // Keep the user's saved cover and description.
+      savedBook.cover = savedBook.cover
+        || savedBook.cover_url
+        || savedBook.image
+        || savedBook.front_cover
+        || savedBook.thumbnail
+        || externalBook.cover
+        || externalBook.cover_url
+        || externalBook.image
+        || externalBook.front_cover
+        || externalBook.thumbnail;
+
+      savedBook.description = savedBook.description || savedBook.blurb || externalBook.description || externalBook.blurb;
+      continue;
+    }
+
+    merged.push(externalBook);
+  }
+
+  return merged;
 }
 
 function shuffleArray(array) {
@@ -158,16 +213,20 @@ function shuffleArray(array) {
   return arr;
 }
 
-function renderResults(rows) {
-  const resultsEl = document.getElementById('results');
-  if (!resultsEl) return;
-
+function renderResults(rows, returnHtmlOnly = false) {
   if (!rows || rows.length === 0) {
-    resultsEl.innerHTML = '<p>No books found.</p>';
+    const emptyMessage = '<p>No books found.</p>';
+
+    if (returnHtmlOnly) {
+      return emptyMessage;
+    }
+
+    const resultsEl = document.getElementById('results');
+    if (resultsEl) resultsEl.innerHTML = emptyMessage;
     return;
   }
 
-  resultsEl.innerHTML = rows.map(book => {
+  const html = rows.map(book => {
     const cover = book.cover || book.cover_url || book.image || book.front_cover || book.thumbnail;
     const blurb = book.description || book.blurb;
     const reviews = book.reviews_count ?? 0;
@@ -176,17 +235,24 @@ function renderResults(rows) {
 
     return `
       <article class="book-card ${tier}">
-        ${cover ? `<img src="${cover}" alt="${book.title || 'Book cover'}">` : ''}
-        <h3>${book.title || 'Untitled'}</h3>
-        <p><strong>Author:</strong> ${book.author || 'Unknown'}</p>
-        <p><strong>ISBN:</strong> ${book.isbn || 'N/A'}</p>
-        <p><strong>Reviews:</strong> ${reviews}</p>
-        <p>${blurb || 'No summary available'}</p>
-        ${sourceUrl ? `<p><strong>Source:</strong> ${book.source || 'Verified Catalog'}</p>` : ''}
-        ${sourceUrl ? `<p><a href="${sourceUrl}" target="_blank" rel="noopener noreferrer">Open source</a></p>` : ''}
+        ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(book.title || 'Book cover')}">` : ''}
+        <h3>${escapeHtml(book.title || 'Untitled')}</h3>
+        <p><strong>Author:</strong> ${escapeHtml(book.author || 'Unknown')}</p>
+        <p><strong>ISBN:</strong> ${escapeHtml(book.isbn || 'N/A')}</p>
+        <p><strong>Reviews:</strong> ${escapeHtml(reviews)}</p>
+        <p>${escapeHtml(blurb || 'No summary available')}</p>
+        ${sourceUrl ? `<p><strong>Source:</strong> ${escapeHtml(book.source || 'Verified Catalog')}</p>` : ''}
+        ${sourceUrl ? `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source</a></p>` : ''}
       </article>
     `;
   }).join('');
+
+  if (returnHtmlOnly) {
+    return html;
+  }
+
+  const resultsEl = document.getElementById('results');
+  if (resultsEl) resultsEl.innerHTML = html;
 }
 
 async function searchBooks() {
@@ -197,44 +263,40 @@ async function searchBooks() {
 
   try {
     const input = document.getElementById('search-input')?.value.trim() || '';
+
     if (!input) {
-      if (resultsEl) resultsEl.innerHTML = '<p>Enter a title, author, or ISBN.</p>';
+      if (resultsEl) {
+        resultsEl.innerHTML = '<p>Enter a title, author, ISBN, genre, or keyword.</p>';
+      }
       return;
     }
 
     const cleaned = normalizeIsbn(input);
     const isIsbn = cleaned.length === 10 || cleaned.length === 13;
 
-    let dbResponse;
+    let query = window.sbClient
+      .from('my_books')
+      .select('*');
+
     if (isIsbn) {
-      dbResponse = await sbClient
-        .from('my_books')
-        .select('*')
-        .eq('isbn', cleaned);
+      query = query.eq('isbn', cleaned);
     } else {
-      dbResponse = await sbClient
-        .from('my_books')
-        .select('*')
-        .or(`title.ilike.%${input}%,author.ilike.%${input}%,genre.ilike.%${input}%,keywords.ilike.%${input}%`);
+      query = query.or(
+        `title.ilike.%${input}%,author.ilike.%${input}%,genre.ilike.%${input}%,keywords.ilike.%${input}%`
+      );
     }
 
-    const externalResponse = await sbClient.functions.invoke('book-search', {
-      body: isIsbn
-        ? { isbn: cleaned, query: input, mode: 'isbn' }
-        : { title: input, author: input, query: input, mode: 'text' }
-    });
+    const { data, error } = await query;
 
-    const results = [];
-    if (!dbResponse.error) results.push(...(dbResponse.data || []));
-    if (!externalResponse.error && externalResponse.data?.results) {
-      results.push(...externalResponse.data.results);
-    }
+    if (error) throw error;
 
-    const finalResults = dedupeBooks(results);
-    renderResults(finalResults);
+    renderResults(dedupeBooks(data || []));
   } catch (err) {
     console.error('searchBooks failed', err);
-    if (resultsEl) resultsEl.innerHTML = '<p>No books found.</p>';
+
+    if (resultsEl) {
+      resultsEl.innerHTML = '<p>No books found in the database.</p>';
+    }
   }
 }
 
@@ -371,28 +433,82 @@ async function findAuthorTools() {
   }
 }
 
+const BOOKS_PER_PAGE = 10;
+let allSavedBooks = [];
+let currentPage = 1;
+
 async function loadInitialBooks() {
   if (!requireSupabase()) return;
 
+  const resultsEl = document.getElementById('results');
+  if (resultsEl) resultsEl.innerHTML = '<p>Loading books...</p>';
+
   try {
-    const { data: dbRows } = await window.sbClient
+    const { data: dbRows, error } = await window.sbClient
       .from('my_books')
       .select('*')
-      .order('added_at', { ascending: false })
-      .limit(6);
+      .order('added_at', { ascending: false });
 
-    const externalResponse = await window.sbClient.functions.invoke('book-search', {
-      body: { query: 'popular books', mode: 'text' }
-    });
+    if (error) throw error;
 
-    const apiRows = externalResponse.error ? [] : (externalResponse.data?.results || []).slice(0, 6);
-    const shuffledDb = shuffleArray(dedupeBooks(dbRows || []));
-    const shuffledApi = shuffleArray(dedupeBooks(apiRows));
+    allSavedBooks = dedupeBooks(dbRows || []);
+    currentPage = 1;
 
-    renderResults([...shuffledDb, ...shuffledApi].slice(0, 12));
+    if (allSavedBooks.length === 0) {
+      if (resultsEl) {
+        resultsEl.innerHTML = '<p>No books have been added yet.</p>';
+      }
+      return;
+    }
+
+    renderSavedBooksPage();
   } catch (err) {
     console.error('loadInitialBooks failed', err);
+    if (resultsEl) resultsEl.innerHTML = '<p>Unable to load books.</p>';
   }
+}
+
+function renderSavedBooksPage() {
+  const resultsEl = document.getElementById('results');
+  if (!resultsEl) return;
+
+  const totalPages = Math.ceil(allSavedBooks.length / BOOKS_PER_PAGE);
+  const startIndex = (currentPage - 1) * BOOKS_PER_PAGE;
+  const pageBooks = allSavedBooks.slice(startIndex, startIndex + BOOKS_PER_PAGE);
+
+  resultsEl.innerHTML = `
+    <div class="pagination-info">
+      Page ${currentPage} of ${totalPages} — ${allSavedBooks.length} saved books
+    </div>
+    <div class="book-page">
+      ${renderResults(pageBooks, true)}
+    </div>
+    <div class="pagination-controls">
+      <button type="button" id="prev-page-btn" ${currentPage === 1 ? 'disabled' : ''}>
+        Previous
+      </button>
+      <span>Page ${currentPage} of ${totalPages}</span>
+      <button type="button" id="next-page-btn" ${currentPage === totalPages ? 'disabled' : ''}>
+        Next
+      </button>
+    </div>
+  `;
+
+  document.getElementById('prev-page-btn')?.addEventListener('click', () => {
+    if (currentPage > 1) {
+      currentPage--;
+      renderSavedBooksPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+
+  document.getElementById('next-page-btn')?.addEventListener('click', () => {
+    if (currentPage < totalPages) {
+      currentPage++;
+      renderSavedBooksPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
 }
 
 function renderAuthorsMenu(rows) {
@@ -409,18 +525,22 @@ function renderAuthorsMenu(rows) {
 
   authorsResultsEl.innerHTML = `
     <div class="book-card">
-      ${cover ? `<img id="edit-cover-preview" src="${cover}" alt="${book.title || 'Cover'}" class="book-cover front-cover">` : ''}
+      ${
+        cover
+          ? `<img id="edit-cover-preview" src="${escapeHtml(cover)}" alt="${escapeHtml(book.title || 'Cover')}" class="book-cover front-cover">`
+          : ''
+      }
 
       <div id="book-edit-area">
-        <input id="edit-title" type="text" value="${book.title || ''}" placeholder="Title">
-        <input id="edit-author" type="text" value="${book.author || ''}" placeholder="Author">
-        <input id="edit-isbn" type="text" value="${book.isbn || ''}" placeholder="ISBN">
-        <input id="edit-cover" type="text" value="${cover}" placeholder="Cover URL">
-        <textarea id="edit-description" placeholder="Description">${book.description || book.blurb || ''}</textarea>
-        <input id="edit-source-url" type="text" value="${book.source_url || book.url || book.link || ''}" placeholder="Source URL">
-        <input id="edit-genre" type="text" value="${book.genre || ''}" placeholder="Genre">
-        <input id="edit-keywords" type="text" value="${book.keywords || ''}" placeholder="Keywords">
-        <button id="add-book-btn" type="button">Save Book</button>
+        <input id="edit-title" type="text" value="${escapeHtml(book.title || '')}" placeholder="Title">
+        <input id="edit-author" type="text" value="${escapeHtml(book.author || '')}" placeholder="Author">
+        <input id="edit-isbn" type="text" value="${escapeHtml(book.isbn || '')}" placeholder="ISBN">
+        <input id="edit-cover" type="text" value="${escapeHtml(cover)}" placeholder="Cover URL">
+        <textarea id="edit-description" placeholder="Description">${escapeHtml(book.description || book.blurb || '')}</textarea>
+        <input id="edit-source-url" type="text" value="${escapeHtml(book.source_url || book.url || book.link || '')}" placeholder="Source URL">
+        <input id="edit-genre" type="text" value="${escapeHtml(book.genre || '')}" placeholder="Genre">
+        <input id="edit-keywords" type="text" value="${escapeHtml(book.keywords || '')}" placeholder="Keywords">
+        <button id="add-book-btn" type="button" class="add-book-btn">Add Book</button>
       </div>
     </div>
   `;
