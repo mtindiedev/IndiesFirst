@@ -686,3 +686,67 @@ button:hover {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+
+
+.authors-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.authors-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.author-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.author-card img,
+.author-profile-header img {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.author-profile-header {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.author-books {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.author-book-selection {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.author-book-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.author-book-option input {
+  width: 18px;
+  height: 18px;
+}

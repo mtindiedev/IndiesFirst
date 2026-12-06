@@ -18,7 +18,7 @@ const discussionBodyInput = document.getElementById('discussion-body');
 const discussionScopeTypeInput = document.getElementById('discussion-scope-type');
 const discussionScopeIdInput = document.getElementById('discussion-scope-id');
 
-const backToSearchBtn = document.getElementById('back-to-search-btn');
+const home = document.getElementById('Home');
 
 const commentForm = document.getElementById('comment-form');
 const commentBodyInput = document.getElementById('comment-body');
@@ -31,6 +31,11 @@ let currentDiscussionId = null;
 
 
 document.addEventListener('DOMContentLoaded', initDiscussions);
+
+ document.getElementById('home-button')?.addEventListener('click', () => {
+    window.location.href = 'index.html';
+	
+	 });
 
 function requireSupabase() {
   if (!window.sbClient) {
@@ -177,11 +182,9 @@ function wireDiscussionEvents() {
   newDiscussionForm?.addEventListener('submit', createDiscussion);
   discussionsListEl?.addEventListener('click', handleDiscussionClick);
   
-backToSearchBtn?.addEventListener('click', () => {
-  window.location.href = 'index.html';
-});
+};
 
-}
+
 
 async function ensureDiscussionProfile(user) {
   if (!user) return;
@@ -565,4 +568,3 @@ if (discussionWriteArea) discussionWriteArea.classList.remove('hidden');
 
 await loadDiscussionComments(discussionId);
 }
-

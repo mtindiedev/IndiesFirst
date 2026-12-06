@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IndiesFirst | Authors</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-area">
+      <h1>IndiesFirst</h1>
+      <p>Putting Indie Authors in front of Readers</p>
+    </div>
+
+    <div class="header-actions">
+      <button id="home-button" type="button">Home</button>
+      <button id="book-club-button" type="button">Book Club</button>
+    </div>
+  </header>
+
+  <main class="panel">
+    <section id="authors-directory">
+      <div class="authors-header">
+        <h2>Authors</h2>
+        <button id="add-author-button" type="button">Add a New Author</button>
+      </div>
+
+      <div id="authors-list" class="authors-list"></div>
+    </section>
+
+    <section id="author-profile" class="hidden">
+      <button id="back-to-authors-button" type="button">Back to Authors</button>
+
+      <div id="author-profile-content"></div>
+    </section>
+
+    <section id="author-editor" class="hidden">
+      <h2 id="author-editor-title">Create Author Profile</h2>
+
+      <form id="author-form">
+  <label for="author-display-name">Author name</label>
+  <input id="author-display-name" type="text" required />
+
+  <button id="find-author-books-button" type="button">Find My Books</button>
+
+  <div id="author-book-results"></div>
+
+  <label for="author-bio">Bio</label>
+  <textarea id="author-bio" rows="6"></textarea>
+
+  <label for="author-photo-file">Upload photo</label>
+  <input id="author-photo-file" type="file" accept="image/*" />
+
+  <label for="author-photo">Or photo URL</label>
+  <input id="author-photo" type="text" placeholder="Paste an image link" />
+
+  <label for="author-website">Professional author page</label>
+  <input id="author-website" type="text" placeholder="example.com" />
+
+  <button type="submit">Save Author Profile</button>
+</form>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="authors.js"></script>
+</body>
+</html>

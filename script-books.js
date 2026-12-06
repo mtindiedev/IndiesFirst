@@ -22,6 +22,15 @@ window.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   coverFile = document.getElementById('cover-file');
   coverDropzone = document.getElementById('cover-dropzone');
   coverPreview = document.getElementById('cover-preview');
+  
+  const backButton = document.getElementById('back-to-books-button');
+
+if (backButton) {
+  backButton.addEventListener('click', () => {
+    backButton.classList.add('hidden');
+    loadInitialBooks();
+  });
+}
 
   if (searchButton) {
     searchButton.addEventListener('click', () => {
@@ -32,11 +41,10 @@ window.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
 
   if (authorsButton) {
-    authorsButton.addEventListener('click', () => {
-      const authorsMenu = document.getElementById('authors-menu');
-      if (authorsMenu) authorsMenu.classList.toggle('hidden');
-    });
-  }
+  authorsButton.addEventListener('click', () => {
+    window.location.href = 'authors.html';
+  });
+}
 
   if (findButton) {
     findButton.addEventListener('click', () => {
@@ -259,7 +267,10 @@ async function searchBooks() {
   if (!requireSupabase()) return;
 
   const resultsEl = document.getElementById('results');
+  const backButton = document.getElementById('back-to-books-button');
+  
   if (resultsEl) resultsEl.innerHTML = 'Searching...';
+  if (backButton) backButton.classList.remove('hidden');
 
   try {
     const input = document.getElementById('search-input')?.value.trim() || '';
@@ -462,6 +473,9 @@ async function loadInitialBooks() {
     }
 
     renderSavedBooksPage();
+	
+	const backButton = document.getElementById('back-to-books-button');
+if (backButton) backButton.classList.add('hidden');
   } catch (err) {
     console.error('loadInitialBooks failed', err);
     if (resultsEl) resultsEl.innerHTML = '<p>Unable to load books.</p>';
