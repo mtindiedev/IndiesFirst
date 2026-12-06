@@ -18,12 +18,118 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.location.href = 'book-club.html';
   });
 
-  document.getElementById('add-author-button')?.addEventListener('click', openAuthorEditor);
-  document.getElementById('back-to-authors-button')?.addEventListener('click', showAuthorsDirectory);
+document.getElementById('add-author-button')?.addEventListener('click', handleAddAuthorClick);
+document.querySelectorAll('.back-to-authors-button').forEach(button => {
+  button.addEventListener('click', showAuthorsDirectory);});
   document.getElementById('author-form')?.addEventListener('submit', saveAuthorProfile);
+document.getElementById('author-send-code-button')?.addEventListener('click', sendAuthorLoginCode);
+document.getElementById('author-verify-code-button')?.addEventListener('click', verifyAuthorLoginCode);
+const authorSearchInput = document.getElementById('author-search-input');
 
+authorSearchInput?.addEventListener('input', () => {
+  loadAuthors(authorSearchInput.value);
+});
   await loadAuthors();
 });
+
+async function handleAddAuthorClick() {
+  const session = await window.sbClient.auth.getSession();
+  currentUser = session.data.session?.user || null;
+
+  if (currentUser) {
+    openAuthorEditor();
+    return;
+  }
+
+  showAuthorAuthSection();
+}
+
+async function sendAuthorLoginCode() {
+  const email = document.getElementById('author-email-input')?.value.trim();
+  const status = document.getElementById('author-auth-status');
+
+  if (!email) {
+    if (status) status.textContent = 'Enter a valid email.';
+    return;
+  }
+
+  const { error } = await window.sbClient.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true
+    }
+  });
+
+  if (error) {
+    console.error(error);
+    if (status) status.textContent = error.message;
+    return;
+  }
+
+  if (status) status.textContent = 'Verification code sent. Check your email.';
+  document.getElementById('author-code-step')?.classList.remove('hidden');
+}
+
+async function verifyAuthorLoginCode() {
+  const email = document.getElementById('author-email-input')?.value.trim();
+  const token = document.getElementById('author-otp-input')?.value.trim();
+  const status = document.getElementById('author-auth-status');
+
+  if (!email || !token) {
+    if (status) status.textContent = 'Enter your email and verification code.';
+    return;
+  }
+
+  const { data, error } = await window.sbClient.auth.verifyOtp({
+    email,
+    token,
+    type: 'email'
+  });
+
+  if (error) {
+    console.error(error);
+    if (status) status.textContent = error.message;
+    return;
+  }
+
+  currentUser = data.user || null;
+
+  document.getElementById('author-auth-section')?.classList.add('hidden');
+  document.getElementById('author-code-step')?.classList.add('hidden');
+
+  if (document.getElementById('author-otp-input')) {
+    document.getElementById('author-otp-input').value = '';
+  }
+
+  openAuthorEditor();
+}
+
+function showAuthorAuthSection() {
+  document.getElementById('authors-directory')?.classList.add('hidden');
+  document.getElementById('author-profile')?.classList.add('hidden');
+  document.getElementById('author-editor')?.classList.add('hidden');
+  document.getElementById('author-auth-section')?.classList.remove('hidden');
+}
+
+function openAuthorEditor() {
+  if (!currentUser) {
+    showAuthorAuthSection();
+    return;
+  }
+
+currentAuthorId = null;
+
+  document.getElementById('authors-directory')?.classList.add('hidden');
+  document.getElementById('author-profile')?.classList.add('hidden');
+  document.getElementById('author-auth-section')?.classList.add('hidden');
+  document.getElementById('author-editor')?.classList.remove('hidden');
+
+  document.getElementById('author-editor-title').textContent = 'Create Author Profile';
+  document.getElementById('author-display-name').value = '';
+  document.getElementById('author-bio').value = '';
+  document.getElementById('author-photo').value = '';
+  document.getElementById('author-website').value = '';
+}
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -38,27 +144,19 @@ function showAuthorsDirectory() {
   document.getElementById('authors-directory')?.classList.remove('hidden');
   document.getElementById('author-profile')?.classList.add('hidden');
   document.getElementById('author-editor')?.classList.add('hidden');
+  document.getElementById('author-auth-section')?.classList.add('hidden');
+
   loadAuthors();
 }
 
-function openAuthorEditor() {
-  if (!currentUser) {
-    alert('Please sign in to create or edit an author profile.');
-    return;
-  }
 
-  document.getElementById('authors-directory')?.classList.add('hidden');
-  document.getElementById('author-profile')?.classList.add('hidden');
-  document.getElementById('author-editor')?.classList.remove('hidden');
+function getLastName(displayName) {
+  const parts = String(displayName || '').trim().split(/\s+/);
 
-  document.getElementById('author-editor-title').textContent = 'Create Author Profile';
-  document.getElementById('author-display-name').value = '';
-  document.getElementById('author-bio').value = '';
-  document.getElementById('author-photo').value = '';
-  document.getElementById('author-website').value = '';
+  return parts.length > 1 ? parts[parts.length - 1] : parts[0] || '';
 }
 
-async function loadAuthors() {
+async function loadAuthors(searchTerm = '') {
   const list = document.getElementById('authors-list');
   if (!list) return;
 
@@ -66,8 +164,7 @@ async function loadAuthors() {
 
   const { data, error } = await window.sbClient
     .from('authors')
-    .select('id,display_name,bio,photo_url,website_url,user_id')
-    .order('display_name', { ascending: true });
+    .select('id,display_name,bio,photo_url,website_url,user_id');
 
   if (error) {
     console.error(error);
@@ -75,17 +172,38 @@ async function loadAuthors() {
     return;
   }
 
-  if (!data?.length) {
-    list.innerHTML = '<p>No authors have added themselves yet.</p>';
+  const cleanSearch = String(searchTerm || '').trim().toLowerCase();
+
+  const authors = (data || [])
+    .filter(author => {
+      if (!cleanSearch) return true;
+
+      return String(author.display_name || '')
+        .toLowerCase()
+        .includes(cleanSearch);
+    })
+    .sort((a, b) => {
+      const aLastName = getLastName(a.display_name);
+      const bLastName = getLastName(b.display_name);
+
+      return aLastName.localeCompare(bLastName, undefined, {
+        sensitivity: 'base'
+      });
+    });
+
+  if (!authors.length) {
+    list.innerHTML = cleanSearch
+      ? '<p>No authors match your search.</p>'
+      : '<p>No authors have added themselves yet.</p>';
     return;
   }
 
-  list.innerHTML = data.map(author => `
+  list.innerHTML = authors.map(author => `
     <article class="author-card" data-author-id="${author.id}">
       ${author.photo_url ? `<img src="${escapeHtml(author.photo_url)}" alt="${escapeHtml(author.display_name)}">` : ''}
       <h3>${escapeHtml(author.display_name)}</h3>
       <p>${escapeHtml(author.bio || 'No bio added yet.')}</p>
-      <button type="button" class="view-author-btn">View Author</button>
+      <button type="button" class="view-author-btn">See More</button>
     </article>
   `).join('');
 
@@ -118,9 +236,11 @@ async function openAuthorProfile(authorId) {
 
   if (booksError) console.error(booksError);
 
-  const books = (linkedBooks || [])
+  const books = sortBooksByTitle(
+  (linkedBooks || [])
     .map(link => link.my_books)
-    .filter(Boolean);
+    .filter(Boolean)
+);
 
   const canEdit = currentUser && currentUser.id === author.user_id;
 
@@ -136,7 +256,7 @@ async function openAuthorProfile(authorId) {
       <div>
         <h2>${escapeHtml(author.display_name)}</h2>
         <p>${escapeHtml(author.bio || 'No bio added yet.')}</p>
-        ${author.website_url ? `<p><a href="${escapeHtml(author.website_url)}" target="_blank" rel="noopener noreferrer">Visit author page</a></p>` : ''}
+        ${author.website_url ? `<p><a href="${escapeHtml(author.website_url)}" target="_blank" rel="noopener noreferrer">See My Website</a></p>` : ''}
         ${canEdit ? '<button id="edit-author-button" type="button">Edit My Profile</button>' : ''}
       </div>
     </div>
@@ -151,6 +271,24 @@ async function openAuthorProfile(authorId) {
 
   document.getElementById('edit-author-button')?.addEventListener('click', () => {
     editAuthorProfile(author);
+  });
+}
+function getSortableTitle(title) {
+  return String(title || '')
+    .trim()
+    .replace(/^(the|a|an)\s+/i, '')
+    .toLowerCase();
+}
+
+function sortBooksByTitle(books) {
+  return (books || []).slice().sort((a, b) => {
+    const aTitle = getSortableTitle(a.title);
+    const bTitle = getSortableTitle(b.title);
+
+    return aTitle.localeCompare(bTitle, undefined, {
+      sensitivity: 'base',
+      numeric: true
+    });
   });
 }
 
@@ -275,17 +413,26 @@ function renderResults(rows, returnHtmlOnly = false) {
     const sourceUrl = book.source_url || book.url;
 
     return `
-      <article class="book-card ${tier}">
-        ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(book.title || 'Book cover')}">` : ''}
-        <h3>${escapeHtml(book.title || 'Untitled')}</h3>
-        <p><strong>Author:</strong> ${escapeHtml(book.author || 'Unknown')}</p>
-        <p><strong>ISBN:</strong> ${escapeHtml(book.isbn || 'N/A')}</p>
-        <p><strong>Reviews:</strong> ${escapeHtml(reviews)}</p>
-        <p>${escapeHtml(blurb || 'No summary available')}</p>
-        ${sourceUrl ? `<p><strong>Source:</strong> ${escapeHtml(book.source || 'Verified Catalog')}</p>` : ''}
-        ${sourceUrl ? `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source</a></p>` : ''}
-      </article>
-    `;
+  <article class="book-card ${tier}">
+    <div class="book-cover-wrap">
+      ${cover
+        ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(book.title || 'Book cover')}">`
+        : `<div class="no-cover">No cover</div>`}
+    </div>
+
+    <div class="card-body">
+      <h3>${escapeHtml(book.title || 'Untitled')}</h3>
+      <p class="card-meta"><strong>Author:</strong> ${escapeHtml(book.author || 'Unknown')}</p>
+      <p class="card-meta"><strong>ISBN:</strong> ${escapeHtml(book.isbn || 'N/A')}</p>
+      <p class="card-meta"><strong>Reviews:</strong> ${escapeHtml(reviews)}</p>
+      <p class="card-description">${escapeHtml(blurb || 'No summary available')}</p>
+
+      <div class="card-actions">
+        ${sourceUrl ? `<a class="card-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Where to buy</a>` : ''}
+      </div>
+    </div>
+  </article>
+`;
   }).join('');
 
   if (returnHtmlOnly) {

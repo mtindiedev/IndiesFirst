@@ -25,19 +25,43 @@
         <h2>Authors</h2>
         <button id="add-author-button" type="button">Add a New Author</button>
       </div>
+<label for="author-search-input">Search authors</label>
+<input
+  id="author-search-input"
+  type="text"
+  placeholder="Search by first or last name"
+/>
+
 
       <div id="authors-list" class="authors-list"></div>
     </section>
+<section id="author-auth-section" class="hidden">
+  <h2>Sign in to add an author profile</h2>
+
+  <label for="author-email-input">Email</label>
+  <input id="author-email-input" type="email" placeholder="Enter email" />
+
+  <button id="author-send-code-button" type="button">Send code</button>
+
+  <div id="author-code-step" class="hidden">
+    <label for="author-otp-input">Verification code</label>
+    <input id="author-otp-input" type="text" placeholder="Enter verification code" />
+    <button id="author-verify-code-button" type="button">Verify code</button>
+  </div>
+
+  <div id="author-auth-status"></div>
+</section>
 
     <section id="author-profile" class="hidden">
-      <button id="back-to-authors-button" type="button">Back to Authors</button>
+      <button class="back-to-authors-button" type="button">Back to Authors</button>
 
       <div id="author-profile-content"></div>
     </section>
 
     <section id="author-editor" class="hidden">
-      <h2 id="author-editor-title">Create Author Profile</h2>
+  <button class="back-to-authors-button" type="button">Back to Authors</button>
 
+  <h2 id="author-editor-title">Create Author Profile</h2>
       <form id="author-form">
   <label for="author-display-name">Author name</label>
   <input id="author-display-name" type="text" required />

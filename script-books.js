@@ -8,12 +8,88 @@ let coverDropzone = null;
 let coverPreview = null;
 let editingBookCover = null;
 
+
+const BOOKS_PER_PAGE = 10;
+let allSavedBooks = [];
+let currentPage = 1;
+
+async function loadInitialBooks() {
+  if (!requireSupabase()) return;
+
+  const resultsEl = document.getElementById('results');
+  if (resultsEl) resultsEl.innerHTML = '<p>Loading books...</p>';
+
+  try {
+    const [booksResponse, authorLinksResponse] = await Promise.all([
+      window.sbClient
+        .from('my_books')
+        .select('*'),
+
+      window.sbClient
+        .from('author_books')
+        .select(`
+          book_id,
+          authors:author_id (
+            id,
+            display_name
+          )
+        `)
+    ]);
+
+    if (booksResponse.error) throw booksResponse.error;
+    if (authorLinksResponse.error) throw authorLinksResponse.error;
+
+    const authorLinksByBookId = new Map();
+
+    (authorLinksResponse.data || []).forEach(link => {
+      if (link.book_id && link.authors) {
+        authorLinksByBookId.set(link.book_id, link.authors);
+      }
+    });
+
+    window.authorLinksByBookId = authorLinksByBookId;
+
+  allSavedBooks = sortBooksByTitle(
+  dedupeBooks(booksResponse.data || [])
+);
+    currentPage = 1;
+
+    if (allSavedBooks.length === 0) {
+      if (resultsEl) {
+        resultsEl.innerHTML = '<p>No books have been added yet.</p>';
+      }
+      return;
+    }
+
+    renderSavedBooksPage();
+
+    const backButton = document.getElementById('back-to-books-button');
+    if (backButton) backButton.classList.add('hidden');
+  } catch (err) {
+    console.error('loadInitialBooks failed', err);
+
+    if (resultsEl) {
+      resultsEl.innerHTML = '<p>Unable to load books.</p>';
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('SCRIPT LOADED');
 
 window.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  
+  document.getElementById('results')?.addEventListener('click', event => {
+  const button = event.target.closest('.view-author-from-book-btn');
+
+  if (!button) return;
+
+  const authorId = button.dataset.authorId;
+
+  if (authorId) {
+    window.location.href = `authors.html?author=${encodeURIComponent(authorId)}`;
+  }
+});
 
   const searchButton = document.getElementById('search-button');
   const authorsButton = document.getElementById('authors-button');
@@ -166,6 +242,25 @@ function dedupeBooks(rows) {
   });
 }
 
+function getSortableTitle(title) {
+  return String(title || '')
+    .trim()
+    .replace(/^(the|a|an)\s+/i, '')
+    .toLowerCase();
+}
+
+function sortBooksByTitle(books) {
+  return (books || []).slice().sort((a, b) => {
+    const aTitle = getSortableTitle(a.title);
+    const bTitle = getSortableTitle(b.title);
+
+    return aTitle.localeCompare(bTitle, undefined, {
+      sensitivity: 'base',
+      numeric: true
+    });
+  });
+}
+
 function mergeSearchResults(dbRows = [], externalRows = []) {
   const merged = [...(dbRows || [])];
   const dbByKey = new Map();
@@ -221,6 +316,24 @@ function shuffleArray(array) {
   return arr;
 }
 
+function getAuthorLinkButton(book) {
+  const author = window.authorLinksByBookId?.get(book.id);
+
+  if (!author) return '';
+
+  return `
+    <p>
+      <button
+        type="button"
+        class="view-author-from-book-btn"
+        data-author-id="${escapeHtml(author.id)}"
+      >
+        View Author
+      </button>
+    </p>
+  `;
+}
+
 function renderResults(rows, returnHtmlOnly = false) {
   if (!rows || rows.length === 0) {
     const emptyMessage = '<p>No books found.</p>';
@@ -242,17 +355,27 @@ function renderResults(rows, returnHtmlOnly = false) {
     const sourceUrl = book.source_url || book.url;
 
     return `
-      <article class="book-card ${tier}">
-        ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(book.title || 'Book cover')}">` : ''}
-        <h3>${escapeHtml(book.title || 'Untitled')}</h3>
-        <p><strong>Author:</strong> ${escapeHtml(book.author || 'Unknown')}</p>
-        <p><strong>ISBN:</strong> ${escapeHtml(book.isbn || 'N/A')}</p>
-        <p><strong>Reviews:</strong> ${escapeHtml(reviews)}</p>
-        <p>${escapeHtml(blurb || 'No summary available')}</p>
-        ${sourceUrl ? `<p><strong>Source:</strong> ${escapeHtml(book.source || 'Verified Catalog')}</p>` : ''}
-        ${sourceUrl ? `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source</a></p>` : ''}
-      </article>
-    `;
+  <article class="book-card ${tier}">
+    <div class="book-cover-wrap">
+      ${cover
+        ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(book.title || 'Book cover')}">`
+        : `<div class="no-cover">No cover</div>`}
+    </div>
+
+    <div class="card-body">
+      <h3>${escapeHtml(book.title || 'Untitled')}</h3>
+      <p class="card-meta"><strong>Author:</strong> ${escapeHtml(book.author || 'Unknown')}</p>
+      <p class="card-meta"><strong>ISBN:</strong> ${escapeHtml(book.isbn || 'N/A')}</p>
+      <p class="card-meta"><strong>Reviews:</strong> ${escapeHtml(reviews)}</p>
+      <p class="card-description">${escapeHtml(blurb || 'No summary available')}</p>
+
+      <div class="card-actions">
+        ${getAuthorLinkButton(book)}
+        ${sourceUrl ? `<a class="card-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Where to buy</a>` : ''}
+      </div>
+    </div>
+  </article>
+`;
   }).join('');
 
   if (returnHtmlOnly) {
@@ -301,7 +424,14 @@ async function searchBooks() {
 
     if (error) throw error;
 
-    renderResults(dedupeBooks(data || []));
+    turnPage(() => {
+  renderResults(
+    sortBooksByTitle(
+      dedupeBooks(data || [])
+    )
+  );
+});
+
   } catch (err) {
     console.error('searchBooks failed', err);
 
@@ -444,43 +574,6 @@ async function findAuthorTools() {
   }
 }
 
-const BOOKS_PER_PAGE = 10;
-let allSavedBooks = [];
-let currentPage = 1;
-
-async function loadInitialBooks() {
-  if (!requireSupabase()) return;
-
-  const resultsEl = document.getElementById('results');
-  if (resultsEl) resultsEl.innerHTML = '<p>Loading books...</p>';
-
-  try {
-    const { data: dbRows, error } = await window.sbClient
-      .from('my_books')
-      .select('*')
-      .order('added_at', { ascending: false });
-
-    if (error) throw error;
-
-    allSavedBooks = dedupeBooks(dbRows || []);
-    currentPage = 1;
-
-    if (allSavedBooks.length === 0) {
-      if (resultsEl) {
-        resultsEl.innerHTML = '<p>No books have been added yet.</p>';
-      }
-      return;
-    }
-
-    renderSavedBooksPage();
-	
-	const backButton = document.getElementById('back-to-books-button');
-if (backButton) backButton.classList.add('hidden');
-  } catch (err) {
-    console.error('loadInitialBooks failed', err);
-    if (resultsEl) resultsEl.innerHTML = '<p>Unable to load books.</p>';
-  }
-}
 
 function renderSavedBooksPage() {
   const resultsEl = document.getElementById('results');
@@ -519,7 +612,9 @@ function renderSavedBooksPage() {
   document.getElementById('next-page-btn')?.addEventListener('click', () => {
     if (currentPage < totalPages) {
       currentPage++;
-      renderSavedBooksPage();
+      turnPage(() => {
+  renderSavedBooksPage();
+});
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
@@ -571,4 +666,18 @@ function renderAuthorsMenu(rows) {
       keywords: document.getElementById('edit-keywords')?.value.trim() || ''
     });
   });
+}
+
+function turnPage(callback) {
+  const mainArea = document.querySelector('.search-column') || document.body;
+
+  mainArea.classList.add('page-turning');
+
+  setTimeout(() => {
+    if (typeof callback === 'function') {
+      callback();
+    }
+
+    mainArea.classList.remove('page-turning');
+  }, 430);
 }
